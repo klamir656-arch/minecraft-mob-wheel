@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#172033">
+  <meta name="description" content="Колесо случайного выбора мобов Minecraft">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Колесо мобов Minecraft</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101827;--panel:#1a2639;--muted:#aab6c8;--accent:#8be0ad}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#243550,#101827 58%);color:#f5f7fb;font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center;padding:18px 12px calc(24px + env(safe-area-inset-bottom))}
+    main{width:min(100%,620px);text-align:center}
+    h1{font-size:clamp(23px,6vw,32px);margin:8px 0 4px}
+    .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+    .wheel-wrap{position:relative;width:min(92vw,500px);margin:0 auto 16px;aspect-ratio:1}
+    canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 12px 22px #0008)}
+    .pointer{position:absolute;z-index:2;top:-5px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-top:0;border-bottom:32px solid #fff;filter:drop-shadow(0 2px 3px #0008)}
+    .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18%;aspect-ratio:1;border-radius:50%;background:#f6f7fb;border:6px solid #27364e;box-shadow:0 3px 12px #0008;pointer-events:none}
+    .result{background:var(--panel);border:1px solid #34435b;border-radius:18px;padding:15px;margin:0 auto 14px;min-height:82px;display:flex;flex-direction:column;justify-content:center}
+    .result small{color:var(--muted);font-size:12px}
+    #chosen{font-size:clamp(21px,5vw,28px);font-weight:800;margin-top:4px;overflow-wrap:anywhere}
+    .buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    button{border:0;border-radius:14px;padding:15px 10px;font-size:16px;font-weight:750;color:#101827;background:var(--accent);cursor:pointer;min-height:52px}
+    button.secondary{background:#35445d;color:#f5f7fb}
+    button:disabled{opacity:.55;cursor:wait}
+    .stats{color:var(--muted);font-size:13px;margin:14px 0 8px;line-height:1.5}
+    .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:12px}
+    .tag{font-size:12px;border-radius:999px;padding:6px 9px;background:#25334a;color:#eaf0f8}
+    .tag i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+    #install{display:none;width:100%;margin-top:12px;background:#f3c969}
+    footer{font-size:11px;color:#8090a8;margin-top:16px}
+    @media(max-width:380px){body{padding-left:8px;padding-right:8px}.buttons{gap:7px}button{font-size:14px;padding:13px 6px}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>🎲 Колесо мобов Minecraft</h1>
+  <p class="sub">Крути колесо и получай случайного моба!</p>
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="900" height="900" aria-label="Колесо мобов"></canvas>
+    <div class="hub"></div>
+  </div>
+  <section class="result" aria-live="polite">
+    <small id="status">Готово к вращению</small>
+    <div id="chosen">Кто выпадет?</div>
+  </section>
+  <div class="buttons">
+    <button id="spin">🎯 Крутить!</button>
+    <button id="shuffle" class="secondary">🔀 Перемешать</button>
+  </div>
+  <button id="install">Установить приложение</button>
+  <div class="stats" id="stats"></div>
+  <div class="legend">
+    <span class="tag"><i style="background:#54c98b"></i>Мирные</span>
+    <span class="tag"><i style="background:#e9c45b"></i>Нейтральные</span>
+    <span class="tag"><i style="background:#e66b6b"></i>Враждебные</span>
+    <span class="tag"><i style="background:#a98af2"></i>Боссы</span>
+  </div>
+  <footer>Работает офлайн после первой загрузки, если приложение установлено.</footer>
+</main>
+<script>
+const category = {
+  p:{label:"Мирный моб",color:"#54c98b"},
+  n:{label:"Нейтральный моб",color:"#e9c45b"},
+  h:{label:"Враждебный моб",color:"#e66b6b"},
+  b:{label:"Босс",color:"#a98af2"}
+};
+const raw = [
+["Тихоня","p"],["Броненосец","p"],["Аксолотль","p"],["Летучая мышь","p"],["Верблюд","p"],["Верблюд-зомби","p"],["Кошка","p"],["Курица","p"],["Треска","p"],["Медный голем","p"],["Корова","p"],["Осёл","p"],["Лягушка","p"],["Светящийся спрут","p"],["Счастливый гаст","p"],["Лошадь","p"],["Грибная корова","p"],["Мул","p"],["Оцелот","p"],["Попугай","p"],["Свинья","p"],["Кролик","p"],["Лосось","p"],["Овца","p"],["Лошадь-скелет","p"],["Нюхач","p"],["Снежный голем","p"],["Спрут","p"],["Лавомерка","p"],["Серный куб","p"],["Головастик","p"],["Тропическая рыба","p"],["Черепаха","p"],["Житель","p"],["Странствующий торговец","p"],["Зомби-лошадь","p"],
+["Пчела","n"],["Дельфин","n"],["Эндермен","n"],["Лиса","n"],["Коза","n"],["Железный голем","n"],["Лама","n"],["Наутилус","n"],["Панда","n"],["Пиглин","n"],["Белый медведь","n"],["Иглобрюх","n"],["Паук","n"],["Лама торговца","n"],["Волк","n"],["Зомби-наутилус","n"],["Зомбифицированный пиглин","n"],
+["Пещерный паук","h"],["Утопленник","h"],["Ифрит","h"],["Болотник","h"],["Бриз","h"],["Скрипун","h"],["Крипер","h"],["Древний страж","h"],["Чешуйница Края","h"],["Вызыватель","h"],["Гаст","h"],["Страж","h"],["Хоглин","h"],["Кадавр","h"],["Магмовый куб","h"],["Паршед","h"],["Фантом","h"],["Пиглин-брут","h"],["Разбойник","h"],["Разоритель","h"],["Шалкер","h"],["Чешуйница","h"],["Скелет","h"],["Слизень","h"],["Зимогор","h"],["Досаждатель","h"],["Поборник","h"],["Хранитель","h"],["Ведьма","h"],["Скелет-иссушитель","h"],["Зоглин","h"],["Зомби","h"],["Зомби-житель","h"],
+["Эндер-дракон","b"],["Иссушитель","b"]
+];
+let mobs = raw.map(([name,key])=>({name,key}));
+let rotation=0, busy=false, spins=0, shuffles=0;
+const canvas=document.getElementById("wheel"), ctx=canvas.getContext("2d");
+const statusEl=document.getElementById("status"), chosenEl=document.getElementById("chosen");
+const spinBtn=document.getElementById("spin"), shuffleBtn=document.getElementById("shuffle");
+const stats=document.getElementById("stats");
+const TAU=Math.PI*2;
+function draw(){
+  const cx=450,cy=450,r=430,step=TAU/mobs.length;
+  ctx.clearRect(0,0,900,900);
+  mobs.forEach((mob,i)=>{
+    const start=rotation+i*step-Math.PI/2, end=start+step;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,start,end);ctx.closePath();
+    ctx.fillStyle=category[mob.key].color;ctx.fill();
+    ctx.strokeStyle="#172033";ctx.lineWidth=2;ctx.stroke();
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(start+step/2);
+    ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#172033";
+    const font=Math.max(10,Math.min(17,step*180/Math.PI*.48));
+    ctx.font=`700 ${font}px system-ui`;
+    ctx.fillText(mob.name, r-13, 0, Math.max(35,r*.48));
+    ctx.restore();
+  });
+  ctx.beginPath();ctx.arc(cx,cy,r,0,TAU);ctx.strokeStyle="#f5f7fb";ctx.lineWidth=8;ctx.stroke();
+}
+function updateStats(){
+  const counts={p:0,n:0,h:0,b:0};mobs.forEach(m=>counts[m.key]++);
+  stats.textContent=`Мобов: ${mobs.length} · Мирные: ${counts.p} · Нейтральные: ${counts.n} · Враждебные: ${counts.h} · Боссы: ${counts.b} · Вращений: ${spins} · Перемешиваний: ${shuffles}`;
+}
+function setBusy(v){busy=v;spinBtn.disabled=v;shuffleBtn.disabled=v}
+function spin(){
+  if(busy)return;setBusy(true);statusEl.textContent="Колесо выбирает...";
+  const step=TAU/mobs.length, index=Math.floor(Math.random()*mobs.length);
+  const target=TAU*7 + (TAU-(index+.5)*step);
+  const start=rotation, end=target;
+  const duration=4300, began=performance.now();
+  function frame(now){
+    const t=Math.min(1,(now-began)/duration), eased=1-Math.pow(1-t,4);
+    rotation=start+(end-start)*eased;draw();
+    if(t<1)requestAnimationFrame(frame);
+    else{
+      rotation=((end%TAU)+TAU)%TAU;draw();
+      const mob=mobs[index];chosenEl.textContent=mob.name;
+      statusEl.textContent=category[mob.key].label;
+      spins++;updateStats();setBusy(false);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+function shuffle(){
+  if(busy)return;
+  for(let i=mobs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mobs[i],mobs[j]]=[mobs[j],mobs[i]];}
+  rotation=0;draw();shuffles++;
+  statusEl.textContent="Мобы перемешаны!";
+  chosenEl.textContent="Кто выпадет?";
+  updateStats();
+}
+spinBtn.addEventListener("click",spin);
+shuffleBtn.addEventListener("click",shuffle);
+draw();updateStats();
+
+let deferredPrompt;
+const installBtn=document.getElementById("install");
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;installBtn.style.display="block"});
+installBtn.addEventListener("click",async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.style.display="none";
+});
+if("serviceWorker" in navigator && location.protocol!=="file:"){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
